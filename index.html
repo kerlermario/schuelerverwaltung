@@ -418,10 +418,17 @@ table.lkt{width:100%;font-size:13.5px}table.lkt td{vertical-align:middle}table.l
  .savebar{width:100%;min-width:0;max-width:100%;flex-wrap:wrap}.sbinfo,.sbinfo .st,#bk{min-width:0;max-width:100%!important;white-space:normal}
  .sbtns{min-width:0;max-width:100%;flex-wrap:nowrap!important;overflow-x:auto;justify-content:flex-start}.sbtns button{flex:0 0 auto;white-space:nowrap}}
 
+/* Handy-Menü: schließen per Knopf oder Tipp daneben */
+#sideX,#sidebg{display:none}
+@media(max-width:900px){#sideX{display:block;width:100%;margin:0 0 4px}
+ #sidebg{position:fixed;inset:0;z-index:89;background:rgba(20,30,40,.35)}
+ body:has(#side.open) #sidebg{display:block}
+ #side{padding-bottom:90px}}
+
 /* ===== App (Handy) ===== */
 #bnav{display:none}
 @media(max-width:900px){
- body.app #bnav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:80;background:#fff;border-top:1px solid #dbe5ee;box-shadow:0 -4px 18px #1e2b3714;padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+ body.app #bnav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:95;background:#fff;border-top:1px solid #dbe5ee;box-shadow:0 -4px 18px #1e2b3714;padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
  body.app #bnav button{background:none;color:#5d6d7c;margin:0;padding:5px 0 3px;border-radius:12px;font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:52px}
  body.app #bnav button span{font-size:20px;line-height:1.2}
  body.app #bnav button.act{color:var(--pri-d);background:var(--pri-l)}
@@ -440,13 +447,13 @@ table.lkt{width:100%;font-size:13.5px}table.lkt td{vertical-align:middle}table.l
 body.app.nofsa .sbtns button[onclick^="openFile"],body.app.nofsa .sbtns button[onclick^="newFile"]{display:none}
 </style></head><body>
 <div id="app">
-<aside id="side">
+<aside id="side"><button id="sideX" class="sec" onclick="closeSide()">✕ Menü schließen</button>
  <div class="brand"><div class="logo">🎒</div><div><b>Schülerverwaltung</b><small>Schuljahr 2026/27</small></div></div>
  <div class="srch"><input id="q" placeholder="🔍 Schüler oder Notiz suchen …" autocomplete="off" oninput="qSearch(this.value)" onkeydown="if(event.key==='Enter'){document.querySelector('#qres button')?.click()}if(event.key==='Escape'){this.value='';qSearch('')}"><div id="qres"></div></div>
  <div class="sideh">Klassen</div><div id="classes"></div>
  <nav id="tabs"></nav>
 </aside>
-<div id="content">
+<div id="sidebg" onclick="closeSide()"></div><div id="content">
  <div id="topbar"><div class="tl"><button id="burger" class="sec" onclick="$('#side').classList.toggle('open')">☰</button><div><div id="crumb"></div><h2 id="ptitle"></h2></div></div>
   <div class="tr"><div id="tact"></div>
    <div class="savebar"><div class="sbinfo"><div id="status" class="st"></div><div id="bk"></div></div>
@@ -596,7 +603,7 @@ const TACT={luecken:()=>`<button onclick="window.print()">🖨 Drucken / PDF</bu
  heute:()=>`<button class="sec" onclick="curTab='kal';render()">📆 Wochenansicht</button>`};
 let _rnd=false;function render(){if(_rnd){setTimeout(render,0);return}_rnd=true;try{_render()}finally{_rnd=false}}
 function _render(){migrate();if(curTab!=='plan')planSeen=null;D.classes.sort(cmpCls);
- $('#classes').innerHTML=D.classes.map(c=>`<button class="cbtn ${c.id===curClass?'act':''}" title="Doppelklick = umbenennen" onclick="curClass='${c.id}';curSubject=null;render()" ondblclick="curClass='${c.id}';renClass()">${esc(c.name)}<small>${c.students.length}</small></button>`).join('')
+ $('#classes').innerHTML=D.classes.map(c=>`<button class="cbtn ${c.id===curClass?'act':''}" title="Doppelklick = umbenennen" onclick="curClass='${c.id}';curSubject=null;closeSide();render();scrollTo(0,0)" ondblclick="curClass='${c.id}';renClass()">${esc(c.name)}<small>${c.students.length}</small></button>`).join('')
   +`<div class="cact"><button class="sm" onclick="addClass()">＋ Neue Klasse</button>${curClass?`<button class="sec sm" title="Klasse umbenennen" onclick="renClass()">✏️</button><button class="sec sm" title="Klasse löschen" onclick="delClass()">🗑</button>`:''}</div>`;
  $('#tabs').innerHTML=TABS.map(([g,items])=>`<div class="tg"><div class="tgl">${g}</div>${items.map(([k,ic,tx])=>`<button class="${k===curTab?'act':''}" onclick="curTab='${k}';render();closeSide();scrollTo(0,0)"><span class="ic">${ic}</span><span class="tx">${tx}</span></button>`).join('')}</div>`).join('');
  const T=TABS.flatMap(x=>x[1]).find(x=>x[0]===curTab)||['','📄',''];
