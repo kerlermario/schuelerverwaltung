@@ -443,12 +443,18 @@ table.lkt{width:100%;font-size:13.5px}table.lkt td{vertical-align:middle}table.l
  body.app #status{font-size:11.5px}
  body.app #toasts{bottom:84px!important}
  body.app #ftimer{bottom:84px!important}
+ /* Speicherleiste eingeklappt: nur Status, Knöpfe per Tipp */
+ body.app .sbinfo{cursor:pointer;width:100%}
+ body.app .sbinfo::after{content:'▾ Öffnen · Laden · Speichern · Sicherung';display:block;font-size:11px;font-weight:700;color:var(--pri-d);margin-top:2px}
+ body.app .savebar.open .sbinfo::after{content:'▴ einklappen'}
+ body.app .savebar:not(.open) .sbtns{display:none}
+ body.app .savebar.open .sbtns{flex-wrap:wrap!important;overflow:visible}
 }
 body.app.nofsa .sbtns button[onclick^="openFile"],body.app.nofsa .sbtns button[onclick^="newFile"]{display:none}
 </style></head><body>
 <div id="app">
 <aside id="side"><button id="sideX" class="sec" onclick="closeSide()">✕ Menü schließen</button>
- <div class="brand"><div class="logo">🎒</div><div><b>Schülerverwaltung</b><small>Schuljahr 2026/27</small></div></div>
+ <div class="brand"><div class="logo">🎒</div><div><b>Schülerverwaltung</b><small id="sjname">Schuljahr 2026/27</small></div></div>
  <div class="srch"><input id="q" placeholder="🔍 Schüler oder Notiz suchen …" autocomplete="off" oninput="qSearch(this.value)" onkeydown="if(event.key==='Enter'){document.querySelector('#qres button')?.click()}if(event.key==='Escape'){this.value='';qSearch('')}"><div id="qres"></div></div>
  <div class="sideh">Klassen</div><div id="classes"></div>
  <nav id="tabs"></nav>
@@ -464,8 +470,9 @@ body.app.nofsa .sbtns button[onclick^="openFile"],body.app.nofsa .sbtns button[o
 </div></div>
 <input type="file" id="upl" accept=".json,application/json" hidden onchange="loadUpload(this.files[0]);this.value=''">
 <script>
-/* Schuljahr 2026/27 Bayern – Quelle: Bayerisches Kultusministerium (km.bayern.de) */
-const SJ={name:'2026/27',start:'2026-09-15',end:'2027-07-30',free:[
+/* Schuljahre Bayern – Quelle: Ferienordnung (gesetze-bayern.de, BayVV 2230-1-1-0-K) und km.bayern.de.
+   Das aktive Schuljahr steht in D.settings.sj (in Einstellungen änderbar); ohne Eintrag gilt 2026/27. */
+const SJ_PRESETS={'2026/27':{name:'2026/27',hj:'2027-02-19',start:'2026-09-15',end:'2027-07-30',free:[
  ['2026-11-02','2026-11-06','Herbstferien'],
  ['2026-11-18','2026-11-18','Buß- und Bettag'],
  ['2026-12-24','2027-01-08','Weihnachtsferien'],
@@ -473,7 +480,18 @@ const SJ={name:'2026/27',start:'2026-09-15',end:'2027-07-30',free:[
  ['2027-03-22','2027-04-02','Osterferien'],
  ['2027-05-06','2027-05-06','Christi Himmelfahrt'],
  ['2027-05-17','2027-05-17','Pfingstmontag'],
- ['2027-05-18','2027-05-28','Pfingstferien']]};
+ ['2027-05-18','2027-05-28','Pfingstferien']]},
+ '2027/28':{name:'2027/28',hj:'2028-02-18',start:'2027-09-14',end:'2028-07-28',free:[
+ ['2027-11-01','2027-11-05','Allerheiligen / Herbstferien'],
+ ['2027-11-17','2027-11-17','Buß- und Bettag'],
+ ['2027-12-24','2028-01-07','Weihnachtsferien'],
+ ['2028-02-28','2028-03-03','Frühjahrsferien'],
+ ['2028-04-10','2028-04-21','Osterferien'],
+ ['2028-05-01','2028-05-01','Tag der Arbeit'],
+ ['2028-05-25','2028-05-25','Christi Himmelfahrt'],
+ ['2028-06-05','2028-06-16','Pfingstmontag / Pfingstferien']]}};
+let SJ=SJ_PRESETS['2026/27'];
+const setSJ=()=>{const s=D.settings.sj;SJ=s&&s.start&&s.end&&Array.isArray(s.free)?s:SJ_PRESETS['2026/27']};
 const defaults=()=>({classes:[],subjects:[],grades:[],checklists:[],plans:{},timetable:[],notes:[],extraFree:[],sport:{},attests:[],settings:{periods:8,wG:2,wK:1,typesG:['Schulaufgabe'],typesK:['Stegreifaufgabe','Kurzarbeit','Ausfrage','Rechenschaftsablage','Referat','Mitarbeit','Projekt']}});
 let D=defaults(),fh=null,curClass=null,curTab='heute',curSubject=null;
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -497,7 +515,7 @@ let undoSnap=null,undoMsg=null;
 function toast(msg,o={}){let w=document.getElementById('toasts');if(!w){w=document.createElement('div');w.id='toasts';document.body.append(w)}
  const t=document.createElement('div');t.className='toast '+(o.type||'');const sp=document.createElement('span');sp.textContent=String(msg);t.append(sp);
  if(o.undo){const b=document.createElement('button');b.textContent='↶ Rückgängig';b.onclick=()=>{o.undo();t.remove()};t.append(b)}
- w.append(t);const ms=o.undo?8000:(String(msg).length>90?6500:4000);setTimeout(()=>t.classList.add('out'),ms);setTimeout(()=>t.remove(),ms+500)}
+ w.append(t);while(w.children.length>3)w.firstChild.remove();const ms=o.undo?8000:(String(msg).length>90?6500:4000);setTimeout(()=>t.classList.add('out'),ms);setTimeout(()=>t.remove(),ms+500)}
 window.alert=m=>toast(m);
 function dlg({title,text='',fields=[],buttons,wide}){buttons=buttons||[{l:'OK',v:true}];const cancel=buttons.find(b=>b.cancel)||buttons.at(-1);
  return new Promise(res=>{const bg=document.createElement('div');bg.className='mbg';
@@ -555,12 +573,39 @@ function setStatus(){const s=$('#status');
  else if(mode==='online'){if(dirty){s.className='st bad';s.textContent='⚠ Ungespeicherte Änderungen! „⬇ Speichern“ klicken und auf onedrive.com hochladen.'}
   else{s.className='st ok';s.textContent='Online-Modus: '+fname+(D.meta?.savedAt?' (Stand '+tm(D.meta.savedAt)+')':'')}}
  else{s.className='st warn';s.textContent='Keine Datendatei verbunden – Änderungen nur in diesem Browser.'}}
-async function save(){D.meta={savedAt:new Date().toISOString()};lsSet();
- if(mode==='datei'&&fh){try{const w=await fh.createWritable();await w.write(JSON.stringify(D,null,1));await w.close();lastSave=Date.now();dirty=false}
-  catch(e){dirty=true;$('#status').className='st bad';$('#status').textContent='FEHLER beim Speichern! Datei noch verbunden? Bitte „📂 Datei öffnen“.';return}}
- else dirty=true;setStatus();undoToast()}
+/* Datei-Modus: Speichervorgänge laufen nacheinander (keine zwei gleichzeitigen Schreibzugriffe).
+   fStamp = Änderungszeit der Datei nach unserem letzten Lesen/Schreiben. Ist die Datei später geändert worden
+   (z. B. vom Handy über OneDrive), wird vor dem Überschreiben nachgefragt. */
+let saveQ=Promise.resolve(),fStamp=0,fBusy=false;
+const stampOf=async h=>{try{return (await h.getFile()).lastModified}catch(e){return 0}};
+const extChanged=async()=>{if(mode!=='datei'||!fh||!fStamp)return false;const s=await stampOf(fh);return s>fStamp+1500};
+function save(){D.meta={savedAt:new Date().toISOString()};lsSet();
+ if(!(mode==='datei'&&fh)){dirty=true;setStatus();undoToast();return Promise.resolve()}
+ undoToast();saveQ=saveQ.then(writeFile).catch(()=>{});return saveQ}
+async function writeFile(){if(!(mode==='datei'&&fh))return;
+ if(await extChanged()&&!(await fileConflict()))return;
+ try{const w=await fh.createWritable();await w.write(JSON.stringify(D,null,1));await w.close();lastSave=Date.now();dirty=false;fStamp=await stampOf(fh)||Date.now()}
+ catch(e){dirty=true;$('#status').className='st bad';$('#status').textContent='FEHLER beim Speichern! Datei noch verbunden? Bitte „📂 Öffnen“.';return}
+ setStatus()}
+/* Datei wurde an einem anderen Gerät geändert: true = trotzdem überschreiben */
+async function fileConflict(){let other=null;try{other=JSON.parse(await (await fh.getFile()).text())}catch(e){}
+ const r=await dlg({title:'⚠ Datei wurde an einem anderen Gerät geändert',text:`Die Datendatei <b>${esc(fh.name)}</b> hat inzwischen einen anderen Stand${other?.meta?.savedAt?` (gespeichert ${tm(other.meta.savedAt)})`:''} – vermutlich vom Handy oder einem anderen Rechner.<br><br>Empfohlen: <b>Stand aus der Datei laden</b>. Deine letzten Änderungen hier werden vorher als Sicherungsdatei heruntergeladen, damit nichts verloren geht.`,
+  buttons:[{l:'Stand aus der Datei laden',v:'load',cls:'on'},{l:'Meinen Stand behalten (Datei überschreiben)',v:'keep',cls:'del'}]});
+ if(r==='keep')return true;
+ dlJSON(D,'mein_stand_vor_abgleich_'+new Date().toISOString().slice(0,16).replace(/[T:]/g,'-')+'.json');
+ if(other){D={...defaults(),...other};lsSet();if(!D.classes.find(c=>c.id===curClass))curClass=D.classes[0]?.id||null}
+ fStamp=await stampOf(fh);dirty=false;render();setStatus();toast('✔ Neuer Stand aus der Datei geladen');return false}
+/* Rückkehr zum Programm (z. B. PC-Fenster war offen, während am Handy gearbeitet wurde): neuen Datei-Stand übernehmen */
+async function checkExternal(){if(fBusy||dirty||document.hidden||document.querySelector('.mbg'))return;fBusy=true;
+ try{if(!(await extChanged()))return;const o=JSON.parse(await (await fh.getFile()).text());
+  if(o?.meta?.savedAt&&D.meta?.savedAt&&o.meta.savedAt<=D.meta.savedAt){fStamp=await stampOf(fh);return}
+  D={...defaults(),...o};lsSet();if(!D.classes.find(c=>c.id===curClass))curClass=D.classes[0]?.id||null;fStamp=await stampOf(fh);render();setStatus();
+  toast('🔄 Neuer Stand von einem anderen Gerät geladen'+(o.meta?.savedAt?' ('+tm(o.meta.savedAt)+')':''))}catch(e){}finally{fBusy=false}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkExternal()});window.addEventListener('focus',checkExternal);
+const dlJSON=(o,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download=name;a.click()};
+const dataBody=o=>{const x={...o};delete x.meta;return JSON.stringify(x)};
 async function loadData(obj){const loc=(()=>{try{return JSON.parse(localStorage.getItem('sv_backup'))}catch(e){return null}})();
- if(loc?.meta?.savedAt&&obj?.meta?.savedAt&&loc.meta.savedAt>obj.meta.savedAt&&JSON.stringify(loc.classes)!==JSON.stringify(obj.classes)&&
+ if(loc?.meta?.savedAt&&obj?.meta?.savedAt&&loc.meta.savedAt>obj.meta.savedAt&&dataBody({...defaults(),...loc})!==dataBody({...defaults(),...obj})&&
   !(await dlg({title:'⚠ Zwei verschiedene Stände',text:`In diesem Browser gibt es einen <b>neueren Stand</b> (${tm(loc.meta.savedAt)}) als in der Datei (${tm(obj.meta.savedAt)}). Welcher soll gelten?`,buttons:[{l:'Neueren Browser-Stand behalten',v:false,cancel:true},{l:'Älteren Stand aus der Datei laden',v:true,cls:'sec'}]}))){D={...defaults(),...loc};return false}
  D={...defaults(),...obj};if(!D.classes.find(c=>c.id===curClass))curClass=D.classes[0]?.id||null;lsSet();return true}
 /* gemerkte Datendatei (IndexedDB) */
@@ -568,10 +613,10 @@ function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('schuel
 async function idbSet(k,v){try{const db=await idbOpen();await new Promise(r=>{const tx=db.transaction('h','readwrite');v===null?tx.objectStore('h').delete(k):tx.objectStore('h').put(v,k);tx.oncomplete=r;tx.onerror=r})}catch(e){}}
 async function idbGet(k){try{const db=await idbOpen();return await new Promise(r=>{const q=db.transaction('h').objectStore('h').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}
 const fopts={types:[{description:'Schülerdaten',accept:{'application/json':['.json']}}]};
-async function useHandle(h,fresh){fh=h;mode='datei';fname=h.name;
+async function useHandle(h,fresh){fh=h;mode='datei';fname=h.name;fStamp=0;
  if(!fresh){const txt=await (await h.getFile()).text();if(txt.trim()){if((await loadData(JSON.parse(txt)))===false){await save()}}}
  else await save();
- dirty=false;await idbSet('fh',h);$('#banner').innerHTML='';render();setStatus()}
+ fStamp=await stampOf(h);dirty=false;await idbSet('fh',h);$('#banner').innerHTML='';render();setStatus()}
 async function openFile(){if(!window.showOpenFilePicker)return alert('Dieser Browser kann nicht direkt in Dateien speichern. Bitte Chrome oder Edge verwenden – oder den Online-Modus („⬆ Laden“ / „⬇ Speichern“ links unten).');
  try{const [h]=await showOpenFilePicker(fopts);await useHandle(h,false)}catch(e){if(e.name!=='AbortError')alert('Datei konnte nicht geöffnet werden: '+e.message)}}
 async function newFile(){if(!window.showSaveFilePicker)return alert('Bitte Chrome oder Edge verwenden.');
@@ -602,7 +647,7 @@ const TACT={luecken:()=>`<button onclick="window.print()">🖨 Drucken / PDF</bu
  tagebuch:()=>`<button class="sec" onclick="window.print()">🖨 Drucken / PDF</button>`,konf:()=>`<button onclick="kfPrint()">🖨 Drucken / PDF</button>`,
  heute:()=>`<button class="sec" onclick="curTab='kal';render()">📆 Wochenansicht</button>`};
 let _rnd=false;function render(){if(_rnd){setTimeout(render,0);return}_rnd=true;try{_render()}finally{_rnd=false}}
-function _render(){migrate();if(curTab!=='plan')planSeen=null;D.classes.sort(cmpCls);
+function _render(){migrate();if(curTab!=='plan')planSeen=null;{const e=$('#sjname');if(e)e.textContent='Schuljahr '+SJ.name}D.classes.sort(cmpCls);
  $('#classes').innerHTML=D.classes.map(c=>`<button class="cbtn ${c.id===curClass?'act':''}" title="Doppelklick = umbenennen" onclick="curClass='${c.id}';curSubject=null;closeSide();render();scrollTo(0,0)" ondblclick="curClass='${c.id}';renClass()">${esc(c.name)}<small>${c.students.length}</small></button>`).join('')
   +`<div class="cact"><button class="sm" onclick="addClass()">＋ Neue Klasse</button>${curClass?`<button class="sec sm" title="Klasse umbenennen" onclick="renClass()">✏️</button><button class="sec sm" title="Klasse löschen" onclick="delClass()">🗑</button>`:''}</div>`;
  $('#tabs').innerHTML=TABS.map(([g,items])=>`<div class="tg"><div class="tgl">${g}</div>${items.map(([k,ic,tx])=>`<button class="${k===curTab?'act':''}" onclick="curTab='${k}';render();closeSide();scrollTo(0,0)"><span class="ic">${ic}</span><span class="tx">${tx}</span></button>`).join('')}</div>`).join('');
@@ -618,7 +663,8 @@ async function renClass(){const c=cls();if(!c)return;const r=await inp('Klasse u
  if(!v)return alert('Das Klassenkürzel darf nicht leer sein.');if(D.classes.some(x=>x.id!==c.id&&x.name.toLowerCase()===v.toLowerCase()))return alert('Eine Klasse „'+v+'“ gibt es schon.');
  c.name=v;save();render()}
 async function delClass(){if(!await ask('Klasse löschen?',`Die Klasse <b>${esc(cls().name)}</b> wird mit allen Schülern, Noten, Fächern und Plänen gelöscht.`,'Klasse löschen','Klasse '+cls().name+' gelöscht'))return;const ids=subs().map(s=>s.id);
- D.subjects=D.subjects.filter(s=>s.classId!==curClass);D.grades=D.grades.filter(g=>!ids.includes(g.subjectId));D.checklists=D.checklists.filter(l=>!ids.includes(l.subjectId));ids.forEach(i=>delete D.plans[i]);
+ D.subjects=D.subjects.filter(s=>s.classId!==curClass);D.grades=D.grades.filter(g=>!ids.includes(g.subjectId));D.checklists=D.checklists.filter(l=>!ids.includes(l.subjectId));ids.forEach(i=>{delete D.plans[i];if(D.sport)delete D.sport[i]});D.timetable=D.timetable.filter(t=>!ids.includes(t.subjectId));
+ {const st=(cls()?.students||[]).map(s=>s.id);D.attests=(D.attests||[]).filter(a=>!st.includes(a.studentId))}
  D.notes=D.notes.filter(n=>n.classId!==curClass);D.classes=D.classes.filter(c=>c.id!==curClass);curClass=D.classes[0]?.id||null;save();render()}
 /* ---------- Schüler ---------- */
 const STD=['Geschlecht','Geburtstag','Namen Eltern','Telefonnummer Eltern','E-Mail-Adresse Eltern'];
@@ -706,7 +752,7 @@ function doImport(){let cid=imp.target;
 function rFaecher(){$('#main').innerHTML=`<div class="card"><h3>Fächer in ${esc(cls().name)}</h3><input id="fn" placeholder="z. B. BwR"><button onclick="addSub()">Fach anlegen</button>
  <table><tr><th>Fach</th><th></th></tr>${subs().map(s=>`<tr><td>${esc(s.name)}</td><td><button class="del" onclick="delSub('${s.id}')">Löschen</button></td></tr>`).join('')}</table></div>`}
 function addSub(){const n=$('#fn').value.trim();if(n){const sb={id:uid(),classId:curClass,name:n};D.subjects.push(sb);const p=presetFor(n);if(p)D.settings.req[sb.id]={...p};save();render()}}
-async function delSub(id){if(!await ask('Fach löschen?',`Das Fach <b>${esc(subName(id))}</b> wird mit allen Noten, Checklisten und dem Stoffplan gelöscht.`,'Löschen','Fach gelöscht'))return;D.subjects=D.subjects.filter(s=>s.id!==id);D.grades=D.grades.filter(g=>g.subjectId!==id);D.checklists=D.checklists.filter(l=>l.subjectId!==id);delete D.plans[id];save();render()}
+async function delSub(id){if(!await ask('Fach löschen?',`Das Fach <b>${esc(subName(id))}</b> wird mit allen Noten, Checklisten und dem Stoffplan gelöscht.`,'Löschen','Fach gelöscht'))return;D.subjects=D.subjects.filter(s=>s.id!==id);D.grades=D.grades.filter(g=>g.subjectId!==id);D.checklists=D.checklists.filter(l=>l.subjectId!==id);delete D.plans[id];if(D.sport)delete D.sport[id];D.timetable=D.timetable.filter(t=>t.subjectId!==id);save();render()}
 function subSel(){const ss=subs();if(!ss.length){$('#main').innerHTML='<div class="card">Bitte zuerst im Reiter „Fächer“ ein Fach anlegen.</div>';return null}
  if(!ss.find(s=>s.id===curSubject))curSubject=ss[0].id;
  return `<b>Fach:</b> <select onchange="curSubject=this.value;render()">${ss.map(s=>`<option value="${s.id}" ${s.id===curSubject?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`}
@@ -718,9 +764,9 @@ function calc(sid,sub=curSubject){const S=D.settings,g=D.grades.filter(x=>x.stud
 const f2=x=>x===null||x===undefined?'–':x.toFixed(2).replace('.',',');
 /* Leistungsnachweise für die ganze Klasse */
 /* ---------- Mindestanzahl Noten (RSO § 19) ---------- */
-function migrate(){const S=D.settings;D.pad??=[];S.nkey??={max:40,p:[85,70,55,40,20]};S.nkey.mode??='lin';
+function migrate(){const S=D.settings;setSJ();D.pad??=[];S.nkey??={max:40,p:[85,70,55,40,20]};S.nkey.mode??='lin';
  if(!S.oralTypes){S.oralTypes=['Ausfrage','Rechenschaftsablage','Referat','Mitarbeit','Unterrichtsbeitrag'].filter(t=>S.typesK.includes(t)||t==='Unterrichtsbeitrag');if(!S.typesK.includes('Unterrichtsbeitrag'))S.typesK.push('Unterrichtsbeitrag')}
- S.hjEnd??='2027-02-19';S.req??={};
+ S.hjEnd??=SJ.hj||'2027-02-19';S.req??={};
  if(!S.reqV2){D.subjects.forEach(sb=>{const p=presetFor(sb.name);if(p){const r=S.req[sb.id]??={};r.k=p.k;r.oral=p.oral}});S.oralTypes=S.oralTypes.filter(t=>t!=='Mitarbeit');S.reqV2=1}
  if(!S.reqV3){D.subjects.forEach(sb=>{const p=presetFor(sb.name);if(p&&p.sa){const r=S.req[sb.id]??={};if(r.sa==null)r.sa=p.sa;if(r.sa1==null)r.sa1=p.sa1}});S.reqV3=1}}
 function presetFor(n){n=String(n||'').trim();if(/^bwr\b|betriebswirtschaft|rechnungswesen/i.test(n))return{sa:3,sa1:1,k:3,oral:1};if(/^wr\b|wirtschaft\s*(und|&)\s*recht/i.test(n))return{k:2,oral:1};return null}
@@ -841,11 +887,11 @@ async function delGrade(id){const g=D.grades.find(x=>x.id===id);if(await ask('No
 function reqCard(){const S=D.settings,subsAll=D.subjects.slice().sort((a,b)=>subName(a.id).localeCompare(subName(b.id),'de'));
  return `<div class="card"><h3>📏 Mindestanzahl an Noten je Fach</h3>
  <p class="muted">Große Leistungsnachweise = nur Schulaufgaben, alle anderen = kleine LN. Vorgaben: <b>BwR 3 Schulaufgaben im Schuljahr (im 1. Halbjahr mind. 1, 2 sind erlaubt)</b> · <b>BwR 3 kleine LN je Halbjahr, davon 1 echter mündlicher</b> · <b>WR 2 kleine LN je Halbjahr, davon 1 echter mündlicher</b> – werden bei Fächern mit diesem Namen automatisch eingetragen. Leer = keine Prüfung.</p>
- Ende 1. Halbjahr (Zwischenzeugnis): <input type="date" value="${S.hjEnd}" onchange="D.settings.hjEnd=this.value||'2027-02-19';save()">
+ Ende 1. Halbjahr (Zwischenzeugnis): <input type="date" value="${S.hjEnd}" onchange="D.settings.hjEnd=this.value||SJ.hj||'2027-02-19';save()">
  ${subsAll.length?`<table><tr><th>Fach</th><th>Schulaufgaben<br>pro Schuljahr</th><th>davon mind.<br>im 1. Halbjahr</th><th>kleine LN<br>je Halbjahr</th><th>davon mündlich<br>je Halbjahr</th></tr>
  ${subsAll.map(s=>{const r=S.req[s.id]||{},inp=k=>`<input type="number" min="0" max="12" style="width:60px" value="${r[k]??''}" onchange="setReq('${s.id}','${k}',this.value)">`;return `<tr><td>${esc(subName(s.id))}</td><td>${inp('sa')}</td><td>${inp('sa1')}</td><td>${inp('k')}</td><td>${inp('oral')}</td></tr>`}).join('')}</table>
  <button class="sec" onclick="let n=0;D.subjects.forEach(s=>{const p=presetFor(s.name);if(p){const r=D.settings.req[s.id]??={};Object.assign(r,p);n++}});save();render();alert(n+' Fächer (BwR/WR) auf die Vorgaben gesetzt.')">Vorgaben für BwR und WR übernehmen</button>`:'<p class="muted">Noch keine Fächer angelegt.</p>'}
- <h4>Welche kleinen Leistungsnachweise zählen als echter mündlicher Nachweis? 🗣</h4><p class="muted">„Mitarbeit“ ist bewusst nicht angehakt – ein echter mündlicher Nachweis ist z. B. eine Rechenschaftsablage, Ausfrage oder ein Referat.</p>${S.typesK.map(t=>`<label style="margin-right:14px"><input type="checkbox" ${S.oralTypes.includes(t)?'checked':''} onchange="this.checked?D.settings.oralTypes.push('${esc(t)}'):D.settings.oralTypes=D.settings.oralTypes.filter(x=>x!=='${esc(t)}');save()"> ${esc(t)}</label>`).join('')}</div>`}
+ <h4>Welche kleinen Leistungsnachweise zählen als echter mündlicher Nachweis? 🗣</h4><p class="muted">„Mitarbeit“ ist bewusst nicht angehakt – ein echter mündlicher Nachweis ist z. B. eine Rechenschaftsablage, Ausfrage oder ein Referat.</p>${S.typesK.map(t=>`<label style="margin-right:14px"><input type="checkbox" data-t="${esc(t)}" ${S.oralTypes.includes(t)?'checked':''} onchange="const t=this.dataset.t;D.settings.oralTypes=D.settings.oralTypes.filter(x=>x!==t);if(this.checked)D.settings.oralTypes.push(t);save()"> ${esc(t)}</label>`).join('')}</div>`}
 function setReq(sid,k,v){const r=D.settings.req[sid]??={};v=String(v).trim();if(v==='')delete r[k];else r[k]=Math.max(0,+v);save()}
 function rCheck(){const sel=subSel();if(!sel)return;const c=cls(),L=D.checklists.filter(l=>l.subjectId===curSubject);
  $('#main').innerHTML=`<div class="card">${sel} <input id="cn" placeholder="z. B. Hausaufgabe 12.11." size="30"><button onclick="addCheck()">Neue Checkliste</button>
@@ -1635,14 +1681,31 @@ function rEinst(){const S=D.settings;$('#main').innerHTML=`${reqCard()}<div clas
  <button onclick="D.settings.wG=+$('#wg').value||1;D.settings.wK=+$('#wk').value||1;save();render()">Übernehmen</button>
  <h3>Arten großer Leistungsnachweise</h3>${tl('typesG')}<h3>Arten kleiner Leistungsnachweise</h3>${tl('typesK')}</div>
  <div class="card"><h3>Unterrichtszeiten (für den Excel-Import)</h3><small>Ordnet die Uhrzeiten aus der Excel-Datei den Unterrichtsstunden zu. Unbekannte Uhrzeiten fragt das Programm beim Import ab.</small>
- <table><tr><th>Beginn</th><th>Stunde</th><th></th></tr>${Object.entries(D.settings.bell||{}).sort().map(([t,n])=>`<tr><td>${esc(t)} Uhr</td><td>${n}.</td><td><button class="del" onclick="delete D.settings.bell['${esc(t)}'];save();render()">Löschen</button></td></tr>`).join('')}</table>
+ <table><tr><th>Beginn</th><th>Stunde</th><th></th></tr>${Object.entries(D.settings.bell||{}).sort().map(([t,n])=>`<tr><td>${esc(t)} Uhr</td><td>${n}.</td><td><button class="del" data-t="${esc(t)}" onclick="delete D.settings.bell[this.dataset.t];save();render()">Löschen</button></td></tr>`).join('')}</table>
  <input type="time" id="bt"> = <input type="number" id="bn" min="1" max="12" style="width:50px">. Stunde <button onclick="if($('#bt').value&&+$('#bn').value){(D.settings.bell??={})[$('#bt').value]=+$('#bn').value;save();render()}">Hinzufügen</button></div>
- <div class="card"><h3>Schuljahr ${SJ.name} (Bayern)</h3>Unterricht vom ${fmtK(SJ.start)} bis ${fmtK(SJ.end)} · ${schoolDays(SJ.start,SJ.end).length} Unterrichtstage
+ <div class="card"><h3>Schuljahr ${esc(SJ.name)} (Bayern)</h3>Unterricht vom ${fmtK(SJ.start)} bis ${fmtK(SJ.end)} · ${schoolDays(SJ.start,SJ.end).length} Unterrichtstage
  <table><tr><th>Ferien / unterrichtsfrei</th><th>Zeitraum</th></tr>${ferienListe()}</table>
+ <p style="margin:10px 0 4px"><b>Schuljahr wechseln oder Ferien anpassen:</b>
+ <select id="sjp">${Object.keys(SJ_PRESETS).map(k=>`<option ${k===SJ.name?'selected':''}>${k}</option>`).join('')}</select>
+ <button class="on" onclick="sjPreset($('#sjp').value)">Schuljahr übernehmen</button> <button class="sec" onclick="sjEdit()">✏️ Ferien &amp; Termine selbst bearbeiten</button></p>
+ <small class="muted">Die Ferientermine stammen aus der bayerischen Ferienordnung. Tipp: Für ein neues Schuljahr am besten eine neue Datendatei anlegen („＋ Neu“), damit die Noten des alten Schuljahres erhalten bleiben.</small>
  <h4>Eigene unterrichtsfreie Tage (z. B. Wandertag, Projektwoche, beweglicher Ferientag)</h4>
  von <input type="date" id="efv"> bis <input type="date" id="efb"> Bezeichnung <input id="efn" placeholder="z. B. Wandertag"><button onclick="addFree()">Hinzufügen</button>
  <table>${(D.extraFree||[]).map((f,i)=>`<tr><td>${esc(f.name)}</td><td>${fmtK(f.from)}${f.to!==f.from?' – '+fmtK(f.to):''}</td><td><button class="del" onclick="D.extraFree.splice(${i},1);save();render()">Löschen</button></td></tr>`).join('')}</table>
  <small>Bereits geplante Stunden an diesen Tagen werden automatisch als „Ausfall“ markiert, die Themen rutschen nach hinten.</small></div>`}
+/* Schuljahr wählen / bearbeiten */
+const deD=s=>{const m=String(s).match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);return m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:null};
+const sjFix=()=>{const S=D.settings;if(!S.hjEnd||S.hjEnd<SJ.start||S.hjEnd>SJ.end)S.hjEnd=SJ.hj||addD(SJ.start,150)};
+async function sjPreset(k){const p=SJ_PRESETS[k];if(!p)return;if(k===SJ.name&&D.settings.sj?.name===k)return toast('Dieses Schuljahr ist bereits eingestellt.');
+ if(!await dlg({title:'Schuljahr '+esc(k)+' einstellen?',text:`Unterricht vom <b>${fmtK(p.start)}</b> bis <b>${fmtK(p.end)}</b>, Ferien laut bayerischer Ferienordnung.<br>Vorhandene Noten und Stoffpläne bleiben unverändert. Prüfe danach das Ende des 1. Halbjahres (Zwischenzeugnis) unter „Mindestanzahl an Noten“.`,buttons:[{l:'Übernehmen',v:true,cls:'on'},{l:'Abbrechen',v:false,cls:'sec'}]}))return;
+ D.settings.sj=JSON.parse(JSON.stringify(p));setSJ();D.settings.hjEnd=p.hj;const n=applyFree();save();render();toast('✔ Schuljahr '+k+' eingestellt'+(n?` · ${n} geplante Stunden fallen in Ferien und sind als Ausfall markiert`:''))}
+async function sjEdit(){const r=await dlg({title:'✏️ Schuljahr bearbeiten',wide:true,text:'Eine Zeile pro Ferienabschnitt oder freiem Tag: <i>TT.MM.JJJJ – TT.MM.JJJJ Bezeichnung</i> oder <i>TT.MM.JJJJ Bezeichnung</i>. Eigene Tage wie Wandertage besser unten bei „Eigene unterrichtsfreie Tage“ eintragen.',
+  fields:[{k:'name',label:'Bezeichnung',value:SJ.name,half:true},{k:'start',label:'Erster Schultag',type:'date',value:SJ.start,half:true},{k:'end',label:'Letzter Schultag',type:'date',value:SJ.end,half:true},
+   {k:'free',label:'Ferien und Feiertage',type:'textarea',rows:10,value:SJ.free.map(([a,b,n])=>fmtK(a)+(b!==a?' – '+fmtK(b):'')+' '+n).join('\n')}],buttons:[{l:'Speichern',v:true},{l:'Abbrechen',v:null,cls:'sec'}]});
+ if(!r)return;if(!r.start||!r.end||r.end<=r.start)return toast('Bitte gültigen ersten und letzten Schultag angeben.');const bad=[],free=[];
+ r.free.split('\n').map(x=>x.trim()).filter(Boolean).forEach(l=>{const m=l.match(/^(\d{1,2}\.\d{1,2}\.\d{4})(?:\s*[-–]\s*(\d{1,2}\.\d{1,2}\.\d{4}))?\s*(.*)$/),a=m&&deD(m[1]),b=m&&(m[2]?deD(m[2]):a);if(!a||!b||b<a){bad.push(l);return}free.push([a,b,m[3].trim()||'unterrichtsfrei'])});
+ if(bad.length)return toast('Diese Zeilen konnte ich nicht lesen: '+bad.join(' · '));
+ D.settings.sj={name:r.name.trim()||SJ.name,start:r.start,end:r.end,hj:SJ.hj,free:free.sort((x,y)=>x[0].localeCompare(y[0]))};setSJ();sjFix();const n=applyFree();save();render();toast('✔ Schuljahr gespeichert'+(n?` · ${n} Stunden als Ausfall markiert`:''))}
 function addFree(){const a=$('#efv').value,b=$('#efb').value||a,n=$('#efn').value.trim()||'unterrichtsfrei';if(!a)return alert('Bitte Datum wählen');
  (D.extraFree??=[]).push({from:a,to:b<a?a:b,name:n});const k=applyFree();save();render();if(k)alert(k+' geplante Stunden wurden als Ausfall markiert.')}
 function tl(k){return D.settings[k].map((t,i)=>`<span style="display:inline-block;background:#e3f8f5;padding:3px 8px;margin:2px;border-radius:4px">${esc(t)} <a href="#" onclick="D.settings.${k}.splice(${i},1);save();render();return false">✕</a></span>`).join('')+
@@ -1661,4 +1724,6 @@ function bnav(){let n=document.getElementById('bnav');if(!n){n=document.createEl
 {const r0=_render;_render=function(){r0();bnav()}}
 {const d0=downloadData;downloadData=async function(){await d0();if(mode==='online')$('#banner').innerHTML=`<div>✔ <b>${esc(fname)}</b> gespeichert – meist im Ordner <b>Downloads</b>. Jetzt in der <b>OneDrive-App</b> deinen Ordner öffnen → <b>＋</b> → <b>Hochladen</b> → Datei wählen → vorhandene Datei <b>ersetzen</b>. <button class="sec" onclick="$('#banner').innerHTML=''">OK</button></div>`}}
 bnav();
+{const sb=document.querySelector('.savebar');document.querySelector('.sbinfo').addEventListener('click',()=>sb.classList.toggle('open'));
+ document.querySelector('.sbtns').addEventListener('click',e=>{if(e.target.closest('button'))setTimeout(()=>sb.classList.remove('open'),300)})}
 </script></body></html>

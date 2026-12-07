@@ -1,5 +1,5 @@
 /* Schülerverwaltung – Offline-Speicher für das Programm (nicht für Schülerdaten) */
-const V='sv-app-2026-12-06';
+const V='sv-app-2026-12-07';
 const CORE=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png'];
 const CDN='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(V).then(async c=>{await c.addAll(CORE);try{await c.put(CDN,await fetch(CDN,{mode:'no-cors'}))}catch(_){}}))});
